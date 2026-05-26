@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>本文抽出ツール</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f5f0e8;
+    --paper: #faf7f2;
+    --border: #c8b89a;
+    --accent: #c0392b;
+    --gold: #b8860b;
+    --text: #2c1810;
+    --muted: #7a6a5a;
+    --shadow: rgba(100,70,40,0.12);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Shippori Mincho', serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 16px;
+  }
+
+  /* ── ナビゲーションバー ── */
+  .nav {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .nav a {
+    font-size: 11px;
+    color: var(--muted);
+    text-decoration: none;
+    padding: 3px 8px;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    background: var(--paper);
+    transition: color .2s, border-color .2s;
+  }
+  .nav a:hover { color: var(--accent); border-color: var(--accent); }
+  .nav a.current { color: var(--accent); border-color: var(--accent); font-weight: 600; }
+
+  h1 {
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--accent);
+    letter-spacing: .05em;
+    margin-bottom: 4px;
+  }
+  .subtitle {
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 16px;
+  }
+
+  .panel {
+    background: var(--paper);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 14px;
+    margin-bottom: 14px;
+    box-shadow: 0 2px 8px var(--shadow);
+  }
+  .panel-title {
+    font-size: 11px;
+    color: var(--gold);
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  /* ── マーカー設定 ── */
+  .marker-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+  }
+  .marker-row label {
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+    width: 80px;
+    flex-shrink: 0;
+  }
+  .marker-row input {
+    flex: 1;
+    min-width: 0;
+    font-family: monospace;
+    font-size: 12px;
+    padding: 5px 8px;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    background: var(--bg);
+    color: var(--text);
+  }
+  .marker-row input:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
+  /* ── テキストエリア ── */
+  textarea {
+    width: 100%;
+    font-family: 'Noto Sans KR', sans-serif, monospace;
+    font-size: 13px;
+    line-height: 1.7;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    background: var(--bg);
+    color: var(--text);
+    resize: vertical;
+  }
+  textarea:focus { outline: none; border-color: var(--accent); }
+
+  /* ── ボタン ── */
+  .btn-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  button {
+    font-family: 'Shippori Mincho', serif;
+    font-size: 13px;
+    padding: 8px 18px;
+    border-radius: 3px;
+    border: none;
+    cursor: pointer;
+    transition: opacity .2s, transform .1s;
+  }
+  button:active { transform: scale(.97); }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { opacity: .88; }
+  .btn-secondary { background: var(--border); color: var(--text); }
+  .btn-secondary:hover { opacity: .8; }
+  .btn-copy { background: var(--gold); color: #fff; }
+  .btn-copy:hover { opacity: .88; }
+
+  /* ── 結果表示 ── */
+  #result-wrap { display: none; }
+  .status-bar {
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 8px;
+    padding: 4px 8px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .status-bar .ok   { color: #2e7d32; }
+  .status-bar .warn { color: var(--accent); }
+
+  /* ── コピー完了トースト ── */
+  #toast {
+    position: fixed;
+    bottom: 20px; right: 20px;
+    background: #2e7d32;
+    color: #fff;
+    font-size: 12px;
+    padding: 8px 16px;
+    border-radius: 4px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .3s;
+  }
+  #toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<!-- ナビゲーション -->
+<nav class="nav">
+  <a href="index.html">整形ツール</a>
+  <a href="remove_korean_tool.html">韓国語除去</a>
+  <a href="parallel_text_tool.html">対訳整列</a>
+  <a class="current" href="#">本文抽出</a>
+</nav>
+
+<h1>本文抽出ツール</h1>
+<p class="subtitle">韓国語 Web 小説のヘッダー・フッターを自動除去し、本文のみを抽出します</p>
+
+<!-- マーカー設定 -->
+<div class="panel">
+  <div class="panel-title">除去マーカー設定</div>
+  <div class="marker-row">
+    <label>開始マーカー</label>
+    <input id="start-marker" value="자동 스크롤 종료"
+           placeholder="このテキストより前を除去（この行も除去）">
+  </div>
+  <div class="marker-row">
+    <label>終了マーカー</label>
+    <input id="end-marker" value="다음화 보기"
+           placeholder="このテキストより後を除去（この行も除去）">
+  </div>
+  <p style="font-size:11px;color:var(--muted);margin-top:6px;">
+    ※ マーカー行そのものも除去されます。空欄にすると該当側の処理をスキップします。
+  </p>
+
+  <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);">
+    <div style="font-size:11px;color:var(--gold);letter-spacing:.06em;margin-bottom:8px;">変換設定（抽出時に適用）</div>
+    <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin-bottom:6px;cursor:pointer;">
+      <input type="checkbox" id="conv-quotes" checked>
+      <span>'' / "" → 「」、さらに 「」 → 『』</span>
+    </label>
+    <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);cursor:pointer;">
+      <input type="checkbox" id="conv-brackets" checked>
+      <span>[ ] → ［ ］（全角角括弧）</span>
+    </label>
+  </div>
+</div>
+
+<!-- 入力 -->
+<div class="panel">
+  <div class="panel-title">入力テキスト（韓国語原文）</div>
+  <textarea id="input" rows="10" placeholder="ここに原文を貼り付けてください…"></textarea>
+  <div class="btn-row" style="margin-top:10px;">
+    <button class="btn-primary" onclick="extract()">本文を抽出</button>
+    <button class="btn-secondary" onclick="clearAll()">クリア</button>
+  </div>
+</div>
+
+<!-- 出力 -->
+<div id="result-wrap">
+  <div class="panel">
+    <div class="panel-title">抽出結果</div>
+    <div class="status-bar" id="status"></div>
+    <textarea id="output" rows="14" readonly></textarea>
+    <div class="btn-row" style="margin-top:10px;">
+      <button class="btn-copy" onclick="copyOutput()">コピー</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast">コピーしました ✓</div>
+
+<script>
+function extract() {
+  const raw = document.getElementById('input').value;
+  if (!raw.trim()) return;
+
+  const startMarker = document.getElementById('start-marker').value.trim();
+  const endMarker   = document.getElementById('end-marker').value.trim();
+
+  let text = raw;
+  let startFound = false, endFound = false;
+
+  // ── 開始マーカー処理（この行以前を除去、マーカー行自体も除去）──
+  if (startMarker) {
+    // 行ごとに検索して該当行のインデックスを探す
+    const lines = text.split('\n');
+    const startIdx = lines.findIndex(l => l.includes(startMarker));
+    if (startIdx !== -1) {
+      startFound = true;
+      text = lines.slice(startIdx + 1).join('\n');
+    }
+  }
+
+  // ── 終了マーカー処理（この行以降を除去、マーカー行自体も除去）──
+  if (endMarker) {
+    const lines = text.split('\n');
+    const endIdx = lines.findIndex(l => l.includes(endMarker));
+    if (endIdx !== -1) {
+      endFound = true;
+      text = lines.slice(0, endIdx).join('\n');
+    }
+  }
+
+  // ── 空行正規化 ──
+  // 3本以上（\n4個以上）→ 空行1本（\n\n）
+  // 2本（\n3個）→ 空行1本（\n\n）
+  // 1本（\n2個）→ そのまま
+  // ① 空行3本以上(\n\n\n\n以上) → 空行1本(\n\n)
+  // ② 空行2本(\n\n\n) → 空行1本(\n\n)
+  // ③ 空行1本(\n\n) → 空行なし(\n)
+  // ①②をまとめて処理してから③を適用
+  text = text.replace(/\n\n/g, '\n');     // ① 元の空行1本(\n\n) → 空行なし(\n)
+  text = text.replace(/\n\n+/g, '\n\n'); // ② 元の空行2本以上(①後に\n\n以上) → 空行1本(\n\n)
+
+  // 先頭・末尾の空行をトリム
+  text = text.replace(/^\n+/, '').replace(/\n+$/, '');
+
+  // ── 変換設定の適用 ──
+  if (document.getElementById('conv-quotes').checked) {
+    // 「」→ 『』（先に変換）
+    text = text.replace(/「([^「」]*)」/g, '『$1』');
+    // '' → 「」
+    text = text.replace(/\u2018([^\u2018\u2019]*)\u2019/g, '「$1」');
+    // "" → 「」
+    text = text.replace(/\u201c([^\u201c\u201d]*)\u201d/g, '「$1」');
+    // 半角 '' → 「」
+    text = text.replace(/'([^']*)'/g, '「$1」');
+    // 半角 "" → 「」
+    text = text.replace(/"([^"]*)"/g, '「$1」');
+  }
+  if (document.getElementById('conv-brackets').checked) {
+    text = text.replace(/\[/g, '［').replace(/\]/g, '］');
+  }
+
+
+  // ── ステータス表示 ──
+  const statusEl = document.getElementById('status');
+  const lineCount = text ? text.split('\n').length : 0;
+  const charCount = text.length;
+
+  let html = '';
+  if (startMarker) {
+    html += startFound
+      ? `<span class="ok">▶ 開始マーカー検出済</span>`
+      : `<span class="warn">⚠ 開始マーカー未検出</span>`;
+  }
+  if (endMarker) {
+    html += (endFound
+      ? `<span class="ok">◀ 終了マーカー検出済</span>`
+      : `<span class="warn">⚠ 終了マーカー未検出</span>`);
+  }
+  html += `<span>${lineCount} 行 / ${charCount.toLocaleString()} 文字</span>`;
+  statusEl.innerHTML = html;
+
+  document.getElementById('output').value = text;
+  document.getElementById('result-wrap').style.display = 'block';
+  document.getElementById('output').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function copyOutput() {
+  const out = document.getElementById('output');
+  if (!out.value) return;
+  navigator.clipboard.writeText(out.value).then(() => {
+    const t = document.getElementById('toast');
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2000);
+  });
+}
+
+function clearAll() {
+  document.getElementById('input').value = '';
+  document.getElementById('output').value = '';
+  document.getElementById('result-wrap').style.display = 'none';
+}
+
+// Ctrl+Enter でも実行
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') extract();
+});
+</script>
+</body>
+</html>
